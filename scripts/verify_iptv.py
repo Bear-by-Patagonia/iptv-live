@@ -1,0 +1,460 @@
+#!/usr/bin/env python3
+"""
+Incremental international IPTV M3U verifier.
+- Starts from sources/base.m3u and syncs new entries from iptv-org/iptv/index.m3u.
+- Checks BATCH_SIZE (default 1500) streams per run concurrently with aiohttp.
+- Classifies streams into: online, geo_blocked, dead, pending.
+- Outputs versioned public playlists: playlist.m3u, playlist-geo.m3u, library.json, version.json.
+"""
+
+import asyncio
+import gzip
+import hashlib
+import json
+import os
+import re
+import ssl
+import time
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import aiohttp
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE_M3U = ROOT / "sources" / "base.m3u"
+STATE_FILE = ROOT / "state.json.gz"
+VERSION_FILE = ROOT / "version.json"
+PLAYLIST_ONLINE_FILE = ROOT / "playlist.m3u"
+PLAYLIST_GEO_FILE = ROOT / "playlist-geo.m3u"
+LIBRARY_JSON_FILE = ROOT / "library.json"
+
+IPTV_ORG_URL = "https://iptv-org.github.io/iptv/index.m3u"
+
+BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "1500"))
+CONCURRENCY = int(os.environ.get("CONCURRENCY", "60"))
+REQUEST_TIMEOUT = float(os.environ.get("REQUEST_TIMEOUT", "4.5"))
+MAX_FAILS_BEFORE_DEAD = 3
+DEAD_RECHECK_DAYS = 7
+DEAD_PRUNE_DAYS = 30
+
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+)
+
+ATTR_RE = re.compile(r'([a-zA-Z0-9_-]+)="([^"]*)"')
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def utc_iso(dt: Optional[datetime] = None) -> str:
+    return (dt or utc_now()).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_iso(s: Optional[str]) -> Optional[datetime]:
+    if not s:
+        return None
+    try:
+        return datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except Exception:
+        return None
+
+
+def url_id(url: str) -> str:
+    return hashlib.sha1(url.encode("utf-8", errors="ignore")).hexdigest()[:16]
+
+
+def parse_extinf_line(line: str) -> Tuple[Dict[str, str], str]:
+    """Parse #EXTINF:-1 attr="val",Channel Name safely (commas inside quotes allowed)."""
+    attrs: Dict[str, str] = {}
+    in_quotes = False
+    comma_idx = -1
+    for i, ch in enumerate(line):
+        if ch == '"':
+            in_quotes = not in_quotes
+        elif ch == "," and not in_quotes:
+            comma_idx = i
+            break
+    if comma_idx != -1:
+        meta_part = line[:comma_idx]
+        title = line[comma_idx + 1 :].strip()
+    else:
+        meta_part = line
+        title = ""
+
+    for k, v in ATTR_RE.findall(meta_part):
+        attrs[k.lower()] = v.strip()
+
+    if not title:
+        title = attrs.get("tvg-name") or attrs.get("tvg-id") or "Unknown"
+    return attrs, title
+
+
+def parse_m3u_text(text: str, source_tag: str) -> List[Dict]:
+    entries: List[Dict] = []
+    pending_attrs: Dict[str, str] = {}
+    pending_title: str = ""
+    pending_extgrp: str = ""
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("#EXTINF:"):
+            pending_attrs, pending_title = parse_extinf_line(line)
+            continue
+        if line.startswith("#EXTGRP:"):
+            pending_extgrp = line[8:].strip()
+            continue
+        if line.startswith("#"):
+            continue
+        if line.startswith("http://") or line.startswith("https://"):
+            group = pending_attrs.get("group-title") or pending_extgrp or ""
+            entries.append(
+                {
+                    "url": line,
+                    "name": pending_title or pending_attrs.get("tvg-name") or "Channel",
+                    "tvg_id": pending_attrs.get("tvg-id", ""),
+                    "logo": pending_attrs.get("tvg-logo", ""),
+                    "group": group,
+                    "country": pending_attrs.get("tvg-country", ""),
+                    "language": pending_attrs.get("tvg-language", ""),
+                    "source": source_tag,
+                }
+            )
+            pending_attrs = {}
+            pending_title = ""
+            pending_extgrp = ""
+    return entries
+
+
+def load_state() -> Dict:
+    if STATE_FILE.exists():
+        with gzip.open(STATE_FILE, "rt", encoding="utf-8") as f:
+            return json.load(f)
+    return {
+        "meta": {"iptv_org_etag": None, "iptv_org_last_sync": None},
+        "channels": {},
+    }
+
+
+def save_state(state: Dict) -> None:
+    with gzip.open(STATE_FILE, "wt", encoding="utf-8", compresslevel=6) as f:
+        json.dump(state, f, ensure_ascii=False, separators=(",", ":"))
+
+
+async def fetch_iptv_org(etag: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+    headers = {"User-Agent": USER_AGENT}
+    if etag:
+        headers["If-None-Match"] = etag
+    timeout = aiohttp.ClientTimeout(total=30)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        try:
+            async with session.get(IPTV_ORG_URL, headers=headers) as resp:
+                if resp.status == 304:
+                    print("[sync] iptv-org unchanged (304 Not Modified)")
+                    return None, etag
+                if resp.status == 200:
+                    text = await resp.text(errors="ignore")
+                    new_etag = resp.headers.get("ETag") or etag
+                    print(f"[sync] iptv-org downloaded ({len(text)} bytes)")
+                    return text, new_etag
+                print(f"[sync] iptv-org HTTP {resp.status}")
+        except Exception as e:
+            print(f"[sync] iptv-org fetch error: {e}")
+    return None, etag
+
+
+def merge_sources(state: Dict, entries: List[Dict], active_urls: set) -> int:
+    channels = state["channels"]
+    added = 0
+    for item in entries:
+        url = item["url"]
+        active_urls.add(url)
+        cid = url_id(url)
+        if cid not in channels:
+            channels[cid] = {
+                "id": cid,
+                "url": url,
+                "name": item["name"],
+                "tvg_id": item["tvg_id"],
+                "logo": item["logo"],
+                "group": item["group"],
+                "country": item["country"],
+                "language": item["language"],
+                "source": item["source"],
+                "status": "pending",
+                "fail_count": 0,
+                "http_code": None,
+                "last_checked_at": None,
+                "last_ok_at": None,
+            }
+            added += 1
+        else:
+            existing = channels[cid]
+            # Fill missing metadata without resetting verification status
+            for field in ("logo", "group", "country", "language", "tvg_id"):
+                if not existing.get(field) and item.get(field):
+                    existing[field] = item[field]
+            if item["source"] == "base" and existing.get("source") != "base":
+                existing["source"] = "base"
+    return added
+
+
+async def check_one_stream(
+    session: aiohttp.ClientSession,
+    sem: asyncio.Semaphore,
+    ch: Dict,
+    now_iso: str,
+) -> None:
+    url = ch["url"]
+    async with sem:
+        try:
+            async with session.get(
+                url,
+                allow_redirects=True,
+                max_redirects=4,
+            ) as resp:
+                code = resp.status
+                ch["http_code"] = code
+                ch["last_checked_at"] = now_iso
+
+                if code in (200, 206):
+                    ctype = (resp.headers.get("Content-Type") or "").lower()
+                    chunk = await resp.content.read(8192)
+                    text_head = chunk.decode("utf-8", errors="ignore").lstrip()
+                    head_lower = text_head[:300].lower()
+
+                    is_html = head_lower.startswith("<!doctype") or head_lower.startswith("<html")
+                    is_m3u = "#extm3u" in head_lower or "#extinf" in head_lower or "#ext-x-" in head_lower
+                    is_media_bin = any(
+                        t in ctype
+                        for t in (
+                            "video/",
+                            "audio/",
+                            "mpegurl",
+                            "application/octet-stream",
+                            "application/x-mpegurl",
+                            "application/vnd.apple.mpegurl",
+                        )
+                    )
+
+                    if is_html and not is_m3u:
+                        _record_fail(ch)
+                    elif is_m3u or is_media_bin or (len(chunk) > 0 and not text_head.startswith("{")):
+                        ch["status"] = "online"
+                        ch["fail_count"] = 0
+                        ch["last_ok_at"] = now_iso
+                    else:
+                        _record_fail(ch)
+                elif code in (403, 451):
+                    # Likely geo-blocked from GitHub Actions runner IP; keep separately
+                    ch["status"] = "geo_blocked"
+                    ch["fail_count"] = 0
+                else:
+                    _record_fail(ch)
+        except Exception:
+            ch["http_code"] = 0
+            ch["last_checked_at"] = now_iso
+            _record_fail(ch)
+
+
+def _record_fail(ch: Dict) -> None:
+    fails = int(ch.get("fail_count") or 0) + 1
+    ch["fail_count"] = fails
+    if fails >= MAX_FAILS_BEFORE_DEAD:
+        ch["status"] = "dead"
+    elif ch.get("status") == "online" and fails == 1:
+        # Tolerate 1 transient failure before dropping from online
+        ch["status"] = "online"
+    else:
+        ch["status"] = "offline"
+
+
+def select_batch(channels: Dict[str, Dict], batch_size: int) -> List[Dict]:
+    now = utc_now()
+    dead_cutoff = now - timedelta(days=DEAD_RECHECK_DAYS)
+
+    pending: List[Dict] = []
+    rotating: List[Tuple[str, Dict]] = []
+
+    for ch in channels.values():
+        status = ch.get("status", "pending")
+        last_checked = ch.get("last_checked_at")
+
+        if status == "pending" or not last_checked:
+            pending.append(ch)
+            continue
+
+        if status == "dead":
+            dt = parse_iso(last_checked)
+            if dt and dt > dead_cutoff:
+                continue  # Skip recently confirmed dead channels
+
+        rotating.append((last_checked, ch))
+
+    # Prioritize base.m3u pending first, then iptv-org pending
+    pending.sort(key=lambda c: (0 if c.get("source") == "base" else 1, c.get("name", "")))
+    rotating.sort(key=lambda pair: pair[0])
+
+    selected = pending[:batch_size]
+    if len(selected) < batch_size:
+        needed = batch_size - len(selected)
+        selected.extend(ch for _, ch in rotating[:needed])
+    return selected
+
+
+def format_extinf(ch: Dict) -> str:
+    attrs = []
+    if ch.get("tvg_id"):
+        attrs.append(f'tvg-id="{ch["tvg_id"]}"')
+    if ch.get("name"):
+        safe_name = ch["name"].replace('"', "'")
+        attrs.append(f'tvg-name="{safe_name}"')
+    if ch.get("logo"):
+        attrs.append(f'tvg-logo="{ch["logo"]}"')
+    if ch.get("country"):
+        attrs.append(f'tvg-country="{ch["country"]}"')
+    if ch.get("language"):
+        attrs.append(f'tvg-language="{ch["language"]}"')
+    if ch.get("group"):
+        safe_grp = ch["group"].replace('"', "'")
+        attrs.append(f'group-title="{safe_grp}"')
+    attr_str = (" " + " ".join(attrs)) if attrs else ""
+    return f'#EXTINF:-1{attr_str},{ch.get("name", "Channel")}\n{ch["url"]}\n'
+
+
+def write_outputs(state: Dict, checked_count: int) -> None:
+    channels = list(state["channels"].values())
+    # Sort: base source first, then group, then name
+    channels.sort(
+        key=lambda c: (
+            0 if c.get("source") == "base" else 1,
+            (c.get("group") or "zzz").lower(),
+            (c.get("name") or "").lower(),
+        )
+    )
+
+    online = [c for c in channels if c.get("status") == "online"]
+    geo_blocked = [c for c in channels if c.get("status") == "geo_blocked"]
+    pending = [c for c in channels if c.get("status") == "pending"]
+    offline = [c for c in channels if c.get("status") == "offline"]
+    dead = [c for c in channels if c.get("status") == "dead"]
+
+    with open(PLAYLIST_ONLINE_FILE, "w", encoding="utf-8") as f:
+        f.write("#EXTM3U\n")
+        for ch in online:
+            f.write(format_extinf(ch))
+
+    with open(PLAYLIST_GEO_FILE, "w", encoding="utf-8") as f:
+        f.write("#EXTM3U\n")
+        for ch in online + geo_blocked:
+            f.write(format_extinf(ch))
+
+    library_items = [
+        {
+            "id": c["id"],
+            "name": c["name"],
+            "url": c["url"],
+            "group": c.get("group", ""),
+            "logo": c.get("logo", ""),
+            "country": c.get("country", ""),
+            "language": c.get("language", ""),
+            "last_ok_at": c.get("last_ok_at"),
+        }
+        for c in online
+    ]
+    with open(LIBRARY_JSON_FILE, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "version": utc_now().strftime("%Y%m%d-%H%M"),
+                "count": len(library_items),
+                "channels": library_items,
+            },
+            f,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+
+    checked_dates = [c["last_checked_at"] for c in channels if c.get("last_checked_at")]
+    version_payload = {
+        "version": utc_now().strftime("%Y%m%d-%H%M"),
+        "generated_at": utc_iso(),
+        "total_sources": len(channels),
+        "online": len(online),
+        "geo_blocked": len(geo_blocked),
+        "offline": len(offline),
+        "pending": len(pending),
+        "dead": len(dead),
+        "checked_this_run": checked_count,
+        "oldest_checked_at": min(checked_dates) if checked_dates else None,
+        "newest_checked_at": max(checked_dates) if checked_dates else None,
+        "iptv_org_etag": state["meta"].get("iptv_org_etag"),
+    }
+    with open(VERSION_FILE, "w", encoding="utf-8") as f:
+        json.dump(version_payload, f, indent=2, ensure_ascii=False)
+
+    print("[done]", json.dumps(version_payload))
+
+
+async def main() -> None:
+    t0 = time.time()
+    state = load_state()
+    active_urls = set()
+
+    if BASE_M3U.exists():
+        base_entries = parse_m3u_text(BASE_M3U.read_text(encoding="utf-8", errors="ignore"), "base")
+        added_base = merge_sources(state, base_entries, active_urls)
+        print(f"[base] parsed {len(base_entries)} entries, added {added_base} new")
+
+    iptv_text, new_etag = await fetch_iptv_org(state["meta"].get("iptv_org_etag"))
+    if iptv_text:
+        org_entries = parse_m3u_text(iptv_text, "iptv-org")
+        added_org = merge_sources(state, org_entries, active_urls)
+        state["meta"]["iptv_org_etag"] = new_etag
+        state["meta"]["iptv_org_last_sync"] = utc_iso()
+        print(f"[iptv-org] parsed {len(org_entries)} entries, added {added_org} new")
+
+    # Prune very old dead channels if no longer in base.m3u
+    prune_cutoff = utc_now() - timedelta(days=DEAD_PRUNE_DAYS)
+    to_delete = []
+    for cid, ch in state["channels"].items():
+        if ch.get("status") == "dead" and ch.get("url") not in active_urls:
+            dt = parse_iso(ch.get("last_checked_at"))
+            if dt and dt < prune_cutoff:
+                to_delete.append(cid)
+    for cid in to_delete:
+        del state["channels"][cid]
+    if to_delete:
+        print(f"[prune] removed {len(to_delete)} obsolete dead channels")
+
+    batch = select_batch(state["channels"], BATCH_SIZE)
+    print(f"[verify] checking {len(batch)} channels (concurrency={CONCURRENCY}, timeout={REQUEST_TIMEOUT}s)...")
+
+    ssl_ctx = ssl.create_default_context()
+    ssl_ctx.check_hostname = False
+    ssl_ctx.verify_mode = ssl.CERT_NONE
+
+    connector = aiohttp.TCPConnector(limit=CONCURRENCY, ssl=ssl_ctx, ttl_dns_cache=300)
+    timeout = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT, connect=3.0)
+    sem = asyncio.Semaphore(CONCURRENCY)
+    now_iso = utc_iso()
+
+    async with aiohttp.ClientSession(
+        connector=connector,
+        timeout=timeout,
+        headers={"User-Agent": USER_AGENT},
+    ) as session:
+        tasks = [check_one_stream(session, sem, ch, now_iso) for ch in batch]
+        await asyncio.gather(*tasks)
+
+    save_state(state)
+    write_outputs(state, len(batch))
+    print(f"[elapsed] {time.time() - t0:.1f}s")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

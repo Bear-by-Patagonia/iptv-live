@@ -1,0 +1,54 @@
+name: Verify IPTV Streams
+
+on:
+  schedule:
+    # Twice daily (03:00 and 15:00 UTC) -> 3,000 channels/day -> full cycle every ~5-6 days
+    - cron: '0 3,15 * * *'
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: 'Channels to verify in this run'
+        required: false
+        default: '1500'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: verify-iptv
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run incremental IPTV verification
+        env:
+          BATCH_SIZE: ${{ github.event.inputs.batch_size || '1500' }}
+          CONCURRENCY: '60'
+          REQUEST_TIMEOUT: '4.5'
+        run: python scripts/verify_iptv.py
+
+      - name: Commit and push updated playlists
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add state.json.gz version.json playlist.m3u playlist-geo.m3u library.json
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: update verified IPTV playlists ($(date -u +%Y-%m-%dT%H:%M:%SZ))"
+            git push
+          fi

@@ -30,6 +30,7 @@ VERSION_FILE = ROOT / "version.json"
 PLAYLIST_ONLINE_FILE = ROOT / "playlist.m3u"
 PLAYLIST_GEO_FILE = ROOT / "playlist-geo.m3u"
 LIBRARY_JSON_FILE = ROOT / "library.json"
+FACETS_JSON_FILE = ROOT / "facets.json"
 
 IPTV_ORG_URL = "https://iptv-org.github.io/iptv/index.m3u"
 IPTV_ORG_CHANNELS_API = "https://iptv-org.github.io/api/channels.json"
@@ -49,6 +50,8 @@ USER_AGENT = (
 ATTR_RE = re.compile(r'([a-zA-Z0-9_-]+)="([^"]*)"')
 COUNTRY_NAME_SUFFIX_RE = re.compile(r'\|\s*([A-Z]{2})\s*$')
 TVG_ID_COUNTRY_RE = re.compile(r'\.([a-z]{2})(?:@|$)', re.IGNORECASE)
+QUALITY_NAME_RE = re.compile(r'\b(2160p|4K|1080p|720p|576p|480p|360p|240p)\b', re.IGNORECASE)
+QUALITY_ID_RE = re.compile(r'@(4K|UHD|FHD|HD|SD)\b', re.IGNORECASE)
 
 COUNTRY_DEFAULT_LANG = {
     "AR": "es", "BO": "es", "CL": "es", "CO": "es", "CR": "es", "CU": "es",
@@ -316,6 +319,12 @@ def enrich_metadata(
         if api_meta:
             if not ch.get("country") and api_meta.get("country"):
                 ch["country"] = api_meta["country"]
+            if api_meta.get("network") and not ch.get("network"):
+                ch["network"] = str(api_meta["network"]).strip()
+            if "is_nsfw" in api_meta:
+                ch["is_nsfw"] = bool(api_meta["is_nsfw"])
+            if api_meta.get("alt_names") and not ch.get("alt_names"):
+                ch["alt_names"] = [str(a).strip() for a in api_meta["alt_names"][:5] if a]
             for t in api_meta.get("categories") or []:
                 tl = str(t).strip().lower()
                 if tl and tl not in topics:
@@ -357,6 +366,15 @@ def enrich_metadata(
         ch["language"] = lang
         ch["topics"] = topics
 
+        # 7. Quality & protocol metadata
+        if not ch.get("quality"):
+            qm = QUALITY_NAME_RE.search(ch.get("name", "")) or QUALITY_ID_RE.search(tvg_id)
+            if qm:
+                ch["quality"] = qm.group(1).upper() if qm.group(1).upper() in ("4K", "UHD", "FHD", "HD", "SD") else qm.group(1).lower()
+        ch["is_https"] = url.startswith("https://")
+        if "is_nsfw" not in ch:
+            ch["is_nsfw"] = "xxx" in topics or "adult" in topics
+
 
 async def check_one_stream(
     session: aiohttp.ClientSession,
@@ -366,6 +384,7 @@ async def check_one_stream(
 ) -> None:
     url = ch["url"]
     async with sem:
+        t_start = time.monotonic()
         try:
             async with session.get(
                 url,
@@ -375,6 +394,7 @@ async def check_one_stream(
                 code = resp.status
                 ch["http_code"] = code
                 ch["last_checked_at"] = now_iso
+                ch["latency_ms"] = int((time.monotonic() - t_start) * 1000)
 
                 if code in (200, 206):
                     ctype = (resp.headers.get("Content-Type") or "").lower()
@@ -402,6 +422,12 @@ async def check_one_stream(
                         ch["status"] = "online"
                         ch["fail_count"] = 0
                         ch["last_ok_at"] = now_iso
+                        if is_m3u or "mpegurl" in ctype or url.lower().split("?")[0].endswith((".m3u8", ".m3u")):
+                            ch["stream_format"] = "hls"
+                        elif ctype.startswith("audio/"):
+                            ch["stream_format"] = "audio"
+                        else:
+                            ch["stream_format"] = "stream"
                     else:
                         _record_fail(ch)
                 elif code in (403, 451):
@@ -508,21 +534,29 @@ def write_outputs(state: Dict, checked_count: int) -> None:
         {
             "id": c["id"],
             "name": c["name"],
+            "alt_names": c.get("alt_names", []),
             "url": c["url"],
             "tvg_id": c.get("tvg_id", ""),
             "group": c.get("group", ""),
             "topics": c.get("topics", []),
+            "network": c.get("network", ""),
             "logo": c.get("logo", ""),
             "country": c.get("country", ""),
             "language": c.get("language", ""),
+            "quality": c.get("quality", ""),
+            "is_https": bool(c.get("is_https", c["url"].startswith("https://"))),
+            "is_nsfw": bool(c.get("is_nsfw", False)),
+            "format": c.get("stream_format", "hls"),
+            "latency_ms": c.get("latency_ms"),
             "last_ok_at": c.get("last_ok_at"),
         }
         for c in online
     ]
+    version_tag = utc_now().strftime("%Y%m%d-%H%M")
     with open(LIBRARY_JSON_FILE, "w", encoding="utf-8") as f:
         json.dump(
             {
-                "version": utc_now().strftime("%Y%m%d-%H%M"),
+                "version": version_tag,
                 "count": len(library_items),
                 "channels": library_items,
             },
@@ -530,6 +564,27 @@ def write_outputs(state: Dict, checked_count: int) -> None:
             ensure_ascii=False,
             separators=(",", ":"),
         )
+
+    # Build facets.json for instant filter dropdowns in apps
+    def _count_facets(values) -> List[Dict]:
+        counts: Dict[str, int] = {}
+        for v in values:
+            if v:
+                counts[v] = counts.get(v, 0) + 1
+        return [{"value": k, "count": n} for k, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))]
+
+    facets_payload = {
+        "version": version_tag,
+        "online": len(library_items),
+        "countries": _count_facets(c["country"] for c in library_items),
+        "languages": _count_facets(c["language"] for c in library_items),
+        "topics": _count_facets(t for c in library_items for t in c["topics"]),
+        "networks": _count_facets(c["network"] for c in library_items),
+        "qualities": _count_facets(c["quality"] for c in library_items),
+        "formats": _count_facets(c["format"] for c in library_items),
+    }
+    with open(FACETS_JSON_FILE, "w", encoding="utf-8") as f:
+        json.dump(facets_payload, f, indent=2, ensure_ascii=False)
 
     checked_dates = [c["last_checked_at"] for c in channels if c.get("last_checked_at")]
     version_payload = {

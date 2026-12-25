@@ -45,7 +45,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add state.json.gz version.json playlist.m3u playlist-geo.m3u library.json
+          git add state.json.gz version.json playlist.m3u playlist-geo.m3u library.json facets.json
           if git diff --staged --quiet; then
             echo "No changes to commit."
           else

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Incremental international IPTV M3U verifier.
-- Starts from sources/base.m3u and syncs new entries from iptv-org/iptv/index.m3u.
+Incremental international IPTV M3U verifier & metadata enricher.
+- Starts from sources/base.m3u + sources/catalog.channels.json.gz
+- Syncs new entries from iptv-org/iptv/index.m3u and metadata from iptv-org/api/channels.json (with ETag).
 - Checks BATCH_SIZE (default 1500) streams per run concurrently with aiohttp.
 - Classifies streams into: online, geo_blocked, dead, pending.
 - Outputs versioned public playlists: playlist.m3u, playlist-geo.m3u, library.json, version.json.
@@ -23,6 +24,7 @@ import aiohttp
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE_M3U = ROOT / "sources" / "base.m3u"
+BASE_CATALOG_GZ = ROOT / "sources" / "catalog.channels.json.gz"
 STATE_FILE = ROOT / "state.json.gz"
 VERSION_FILE = ROOT / "version.json"
 PLAYLIST_ONLINE_FILE = ROOT / "playlist.m3u"
@@ -30,6 +32,7 @@ PLAYLIST_GEO_FILE = ROOT / "playlist-geo.m3u"
 LIBRARY_JSON_FILE = ROOT / "library.json"
 
 IPTV_ORG_URL = "https://iptv-org.github.io/iptv/index.m3u"
+IPTV_ORG_CHANNELS_API = "https://iptv-org.github.io/api/channels.json"
 
 BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "1500"))
 CONCURRENCY = int(os.environ.get("CONCURRENCY", "60"))
@@ -44,6 +47,46 @@ USER_AGENT = (
 )
 
 ATTR_RE = re.compile(r'([a-zA-Z0-9_-]+)="([^"]*)"')
+COUNTRY_NAME_SUFFIX_RE = re.compile(r'\|\s*([A-Z]{2})\s*$')
+TVG_ID_COUNTRY_RE = re.compile(r'\.([a-z]{2})(?:@|$)', re.IGNORECASE)
+
+COUNTRY_DEFAULT_LANG = {
+    "AR": "es", "BO": "es", "CL": "es", "CO": "es", "CR": "es", "CU": "es",
+    "DO": "es", "EC": "es", "ES": "es", "GT": "es", "HN": "es", "MX": "es",
+    "NI": "es", "PA": "es", "PE": "es", "PR": "es", "PY": "es", "SV": "es",
+    "UY": "es", "VE": "es",
+    "BR": "pt", "PT": "pt", "AO": "pt", "MZ": "pt",
+    "US": "en", "GB": "en", "UK": "en", "CA": "en", "AU": "en", "NZ": "en",
+    "IE": "en", "ZA": "en", "IN": "en", "SG": "en", "PH": "en", "NG": "en",
+    "FR": "fr", "BE": "fr", "CH": "fr",
+    "DE": "de", "AT": "de",
+    "IT": "it",
+    "NL": "nl",
+    "RU": "ru", "BY": "ru", "KZ": "ru",
+    "UA": "uk",
+    "PL": "pl",
+    "TR": "tr",
+    "JP": "ja",
+    "KR": "ko",
+    "CN": "zh", "TW": "zh", "HK": "zh",
+    "SA": "ar", "AE": "ar", "EG": "ar", "QA": "ar", "MA": "ar", "LB": "ar",
+    "IL": "he",
+    "GR": "el",
+    "SE": "sv", "NO": "no", "DK": "da", "FI": "fi",
+    "RO": "ro", "HU": "hu", "CZ": "cs", "BG": "bg", "RS": "sr", "HR": "hr",
+    "ID": "id", "TH": "th", "VN": "vi", "MY": "ms", "IR": "fa", "PK": "ur",
+}
+
+LANG_NAME_TO_CODE = {
+    "spanish": "es", "español": "es", "espanol": "es",
+    "english": "en", "inglés": "en", "ingles": "en",
+    "portuguese": "pt", "portugués": "pt", "portugues": "pt",
+    "french": "fr", "francés": "fr", "frances": "fr",
+    "german": "de", "alemán": "de",
+    "italian": "it", "italiano": "it",
+    "russian": "ru", "japanese": "ja", "korean": "ko", "chinese": "zh",
+    "arabic": "ar", "dutch": "nl", "turkish": "tr", "polish": "pl",
+}
 
 
 def utc_now() -> datetime:
@@ -65,6 +108,15 @@ def parse_iso(s: Optional[str]) -> Optional[datetime]:
 
 def url_id(url: str) -> str:
     return hashlib.sha1(url.encode("utf-8", errors="ignore")).hexdigest()[:16]
+
+
+def normalize_lang(val: str) -> str:
+    v = (val or "").strip().lower()
+    if not v:
+        return ""
+    if len(v) == 2:
+        return v
+    return LANG_NAME_TO_CODE.get(v, v)
 
 
 def parse_extinf_line(line: str) -> Tuple[Dict[str, str], str]:
@@ -121,7 +173,8 @@ def parse_m3u_text(text: str, source_tag: str) -> List[Dict]:
                     "logo": pending_attrs.get("tvg-logo", ""),
                     "group": group,
                     "country": pending_attrs.get("tvg-country", ""),
-                    "language": pending_attrs.get("tvg-language", ""),
+                    "language": normalize_lang(pending_attrs.get("tvg-language", "")),
+                    "x_source": pending_attrs.get("x-source", ""),
                     "source": source_tag,
                 }
             )
@@ -131,12 +184,41 @@ def parse_m3u_text(text: str, source_tag: str) -> List[Dict]:
     return entries
 
 
+def load_base_catalog() -> Dict[str, Dict]:
+    """Load ves catalog.channels.json.gz indexed by raw_url & canonical_url."""
+    by_url: Dict[str, Dict] = {}
+    if not BASE_CATALOG_GZ.exists():
+        return by_url
+    try:
+        with gzip.open(BASE_CATALOG_GZ, "rt", encoding="utf-8") as f:
+            data = json.load(f)
+        items = data.get("channels", data) if isinstance(data, dict) else data
+        for item in items:
+            meta = {
+                "country": (item.get("country") or "").strip().upper(),
+                "language": normalize_lang(item.get("language") or ""),
+                "topics": [str(t).strip().lower() for t in (item.get("topics") or []) if t],
+            }
+            for k in ("raw_url", "canonical_url"):
+                u = (item.get(k) or "").strip()
+                if u:
+                    by_url[u] = meta
+        print(f"[meta] loaded {len(by_url)} URL entries from catalog.channels.json.gz")
+    except Exception as e:
+        print(f"[meta] catalog load error: {e}")
+    return by_url
+
+
 def load_state() -> Dict:
     if STATE_FILE.exists():
         with gzip.open(STATE_FILE, "rt", encoding="utf-8") as f:
             return json.load(f)
     return {
-        "meta": {"iptv_org_etag": None, "iptv_org_last_sync": None},
+        "meta": {
+            "iptv_org_etag": None,
+            "iptv_org_last_sync": None,
+            "iptv_org_api_etag": None,
+        },
         "channels": {},
     }
 
@@ -146,25 +228,25 @@ def save_state(state: Dict) -> None:
         json.dump(state, f, ensure_ascii=False, separators=(",", ":"))
 
 
-async def fetch_iptv_org(etag: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
+async def fetch_with_etag(url: str, etag: Optional[str], label: str) -> Tuple[Optional[str], Optional[str]]:
     headers = {"User-Agent": USER_AGENT}
     if etag:
         headers["If-None-Match"] = etag
-    timeout = aiohttp.ClientTimeout(total=30)
+    timeout = aiohttp.ClientTimeout(total=45)
     async with aiohttp.ClientSession(timeout=timeout) as session:
         try:
-            async with session.get(IPTV_ORG_URL, headers=headers) as resp:
+            async with session.get(url, headers=headers) as resp:
                 if resp.status == 304:
-                    print("[sync] iptv-org unchanged (304 Not Modified)")
+                    print(f"[sync] {label} unchanged (304 Not Modified)")
                     return None, etag
                 if resp.status == 200:
                     text = await resp.text(errors="ignore")
                     new_etag = resp.headers.get("ETag") or etag
-                    print(f"[sync] iptv-org downloaded ({len(text)} bytes)")
+                    print(f"[sync] {label} downloaded ({len(text)} bytes)")
                     return text, new_etag
-                print(f"[sync] iptv-org HTTP {resp.status}")
+                print(f"[sync] {label} HTTP {resp.status}")
         except Exception as e:
-            print(f"[sync] iptv-org fetch error: {e}")
+            print(f"[sync] {label} fetch error: {e}")
     return None, etag
 
 
@@ -185,6 +267,8 @@ def merge_sources(state: Dict, entries: List[Dict], active_urls: set) -> int:
                 "group": item["group"],
                 "country": item["country"],
                 "language": item["language"],
+                "topics": [],
+                "x_source": item.get("x_source", ""),
                 "source": item["source"],
                 "status": "pending",
                 "fail_count": 0,
@@ -195,13 +279,83 @@ def merge_sources(state: Dict, entries: List[Dict], active_urls: set) -> int:
             added += 1
         else:
             existing = channels[cid]
-            # Fill missing metadata without resetting verification status
-            for field in ("logo", "group", "country", "language", "tvg_id"):
+            for field in ("logo", "group", "country", "language", "tvg_id", "x_source"):
                 if not existing.get(field) and item.get(field):
                     existing[field] = item[field]
             if item["source"] == "base" and existing.get("source") != "base":
                 existing["source"] = "base"
     return added
+
+
+def enrich_metadata(
+    channels: Dict[str, Dict],
+    base_catalog: Dict[str, Dict],
+    org_api_by_id: Dict[str, Dict],
+) -> None:
+    """Enrich country, language, topics and group across all channels."""
+    for ch in channels.values():
+        url = ch.get("url", "")
+        tvg_id = (ch.get("tvg_id") or "").strip()
+        base_id = tvg_id.split("@")[0].strip() if tvg_id else ""
+
+        topics = list(ch.get("topics") or [])
+
+        # 1. From ves catalog.channels.json.gz
+        cat_meta = base_catalog.get(url)
+        if cat_meta:
+            if not ch.get("country") and cat_meta["country"]:
+                ch["country"] = cat_meta["country"]
+            if not ch.get("language") and cat_meta["language"]:
+                ch["language"] = cat_meta["language"]
+            for t in cat_meta["topics"]:
+                if t not in topics:
+                    topics.append(t)
+
+        # 2. From iptv-org/api/channels.json
+        api_meta = org_api_by_id.get(base_id) if base_id else None
+        if api_meta:
+            if not ch.get("country") and api_meta.get("country"):
+                ch["country"] = api_meta["country"]
+            for t in api_meta.get("categories") or []:
+                tl = str(t).strip().lower()
+                if tl and tl not in topics:
+                    topics.append(tl)
+
+        # 3. Heuristic fallbacks for country
+        if not ch.get("country"):
+            m_id = TVG_ID_COUNTRY_RE.search(tvg_id)
+            if m_id:
+                ch["country"] = m_id.group(1).upper()
+            else:
+                m_name = COUNTRY_NAME_SUFFIX_RE.search(ch.get("name", ""))
+                if m_name:
+                    ch["country"] = m_name.group(1).upper()
+
+        if ch.get("country"):
+            ch["country"] = ch["country"].strip().upper()
+
+        # 4. Topics from group-title (e.g. "Entertainment;Family;General") or x_source
+        if not topics and ch.get("group"):
+            for part in re.split(r"[;|,]", ch["group"]):
+                p = part.strip().lower()
+                if p and p not in topics:
+                    topics.append(p)
+        if not topics and ch.get("x_source"):
+            for part in ch["x_source"].split("|"):
+                p = part.strip().lower()
+                if p and p != "total" and len(p) > 2 and p not in topics:
+                    topics.append(p)
+
+        # 5. Ensure group-title has something useful if empty
+        if not ch.get("group") and topics:
+            ch["group"] = ";".join(t.title() for t in topics[:3])
+
+        # 6. Language normalization & country-default fallback
+        lang = normalize_lang(ch.get("language", ""))
+        if not lang and ch.get("country"):
+            lang = COUNTRY_DEFAULT_LANG.get(ch["country"], "")
+        ch["language"] = lang
+        ch["topics"] = topics
 
 
 async def check_one_stream(
@@ -251,7 +405,6 @@ async def check_one_stream(
                     else:
                         _record_fail(ch)
                 elif code in (403, 451):
-                    # Likely geo-blocked from GitHub Actions runner IP; keep separately
                     ch["status"] = "geo_blocked"
                     ch["fail_count"] = 0
                 else:
@@ -268,7 +421,6 @@ def _record_fail(ch: Dict) -> None:
     if fails >= MAX_FAILS_BEFORE_DEAD:
         ch["status"] = "dead"
     elif ch.get("status") == "online" and fails == 1:
-        # Tolerate 1 transient failure before dropping from online
         ch["status"] = "online"
     else:
         ch["status"] = "offline"
@@ -292,11 +444,10 @@ def select_batch(channels: Dict[str, Dict], batch_size: int) -> List[Dict]:
         if status == "dead":
             dt = parse_iso(last_checked)
             if dt and dt > dead_cutoff:
-                continue  # Skip recently confirmed dead channels
+                continue
 
         rotating.append((last_checked, ch))
 
-    # Prioritize base.m3u pending first, then iptv-org pending
     pending.sort(key=lambda c: (0 if c.get("source") == "base" else 1, c.get("name", "")))
     rotating.sort(key=lambda pair: pair[0])
 
@@ -329,7 +480,6 @@ def format_extinf(ch: Dict) -> str:
 
 def write_outputs(state: Dict, checked_count: int) -> None:
     channels = list(state["channels"].values())
-    # Sort: base source first, then group, then name
     channels.sort(
         key=lambda c: (
             0 if c.get("source") == "base" else 1,
@@ -359,7 +509,9 @@ def write_outputs(state: Dict, checked_count: int) -> None:
             "id": c["id"],
             "name": c["name"],
             "url": c["url"],
+            "tvg_id": c.get("tvg_id", ""),
             "group": c.get("group", ""),
+            "topics": c.get("topics", []),
             "logo": c.get("logo", ""),
             "country": c.get("country", ""),
             "language": c.get("language", ""),
@@ -390,6 +542,9 @@ def write_outputs(state: Dict, checked_count: int) -> None:
         "pending": len(pending),
         "dead": len(dead),
         "checked_this_run": checked_count,
+        "with_country": sum(1 for c in online if c.get("country")),
+        "with_language": sum(1 for c in online if c.get("language")),
+        "with_topics": sum(1 for c in online if c.get("topics")),
         "oldest_checked_at": min(checked_dates) if checked_dates else None,
         "newest_checked_at": max(checked_dates) if checked_dates else None,
         "iptv_org_etag": state["meta"].get("iptv_org_etag"),
@@ -403,6 +558,7 @@ def write_outputs(state: Dict, checked_count: int) -> None:
 async def main() -> None:
     t0 = time.time()
     state = load_state()
+    state.setdefault("meta", {})
     active_urls = set()
 
     if BASE_M3U.exists():
@@ -410,7 +566,9 @@ async def main() -> None:
         added_base = merge_sources(state, base_entries, active_urls)
         print(f"[base] parsed {len(base_entries)} entries, added {added_base} new")
 
-    iptv_text, new_etag = await fetch_iptv_org(state["meta"].get("iptv_org_etag"))
+    iptv_text, new_etag = await fetch_with_etag(
+        IPTV_ORG_URL, state["meta"].get("iptv_org_etag"), "iptv-org index.m3u"
+    )
     if iptv_text:
         org_entries = parse_m3u_text(iptv_text, "iptv-org")
         added_org = merge_sources(state, org_entries, active_urls)
@@ -418,7 +576,23 @@ async def main() -> None:
         state["meta"]["iptv_org_last_sync"] = utc_iso()
         print(f"[iptv-org] parsed {len(org_entries)} entries, added {added_org} new")
 
-    # Prune very old dead channels if no longer in base.m3u
+    # Fetch iptv-org/api/channels.json for country & categories enrichment
+    org_api_by_id: Dict[str, Dict] = {}
+    api_text, new_api_etag = await fetch_with_etag(
+        IPTV_ORG_CHANNELS_API, None, "iptv-org channels.json"
+    )
+    if api_text:
+        try:
+            for item in json.loads(api_text):
+                if item.get("id"):
+                    org_api_by_id[item["id"]] = item
+            state["meta"]["iptv_org_api_etag"] = new_api_etag
+        except Exception as e:
+            print(f"[meta] api parse error: {e}")
+
+    base_catalog = load_base_catalog()
+    enrich_metadata(state["channels"], base_catalog, org_api_by_id)
+
     prune_cutoff = utc_now() - timedelta(days=DEAD_PRUNE_DAYS)
     to_delete = []
     for cid, ch in state["channels"].items():

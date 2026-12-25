@@ -1,14 +1,17 @@
 {
-  "version": "20261224-2022",
-  "generated_at": "2026-12-24T20:22:33Z",
-  "total_sources": 17684,
-  "online": 1825,
-  "geo_blocked": 394,
-  "offline": 781,
-  "pending": 14684,
+  "version": "20261225-0531",
+  "generated_at": "2026-12-25T05:31:53Z",
+  "total_sources": 17698,
+  "online": 2831,
+  "geo_blocked": 560,
+  "offline": 1109,
+  "pending": 13198,
   "dead": 0,
   "checked_this_run": 1500,
+  "with_country": 1600,
+  "with_language": 1461,
+  "with_topics": 2664,
   "oldest_checked_at": "2026-12-24T13:33:25Z",
-  "newest_checked_at": "2026-12-24T20:22:14Z",
-  "iptv_org_etag": "\"6b2d535e-28023f\""
+  "newest_checked_at": "2026-12-25T05:31:31Z",
+  "iptv_org_etag": "\"6b2db7cc-2811af\""
 }

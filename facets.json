@@ -1,18 +1,18 @@
 {
-  "version": "20261231-0957",
-  "online": 12309,
+  "version": "20261231-2108",
+  "online": 12366,
   "countries": [
     {
       "value": "US",
-      "count": 2105
+      "count": 2118
     },
     {
       "value": "IN",
-      "count": 828
+      "count": 830
     },
     {
       "value": "DE",
-      "count": 349
+      "count": 351
     },
     {
       "value": "IT",
@@ -24,11 +24,11 @@
     },
     {
       "value": "RU",
-      "count": 294
+      "count": 297
     },
     {
       "value": "ES",
-      "count": 271
+      "count": 272
     },
     {
       "value": "SE",
@@ -40,27 +40,27 @@
     },
     {
       "value": "BR",
-      "count": 251
+      "count": 252
     },
     {
       "value": "FR",
       "count": 229
     },
     {
+      "value": "AR",
+      "count": 220
+    },
+    {
       "value": "DO",
       "count": 219
     },
     {
-      "value": "AR",
-      "count": 218
-    },
-    {
       "value": "RO",
-      "count": 200
+      "count": 202
     },
     {
       "value": "TR",
-      "count": 176
+      "count": 177
     },
     {
       "value": "PE",
@@ -80,7 +80,7 @@
     },
     {
       "value": "CO",
-      "count": 123
+      "count": 124
     },
     {
       "value": "HU",
@@ -100,11 +100,11 @@
     },
     {
       "value": "CN",
-      "count": 105
+      "count": 106
     },
     {
       "value": "CZ",
-      "count": 91
+      "count": 92
     },
     {
       "value": "GR",
@@ -115,12 +115,12 @@
       "count": 75
     },
     {
-      "value": "IL",
+      "value": "BG",
       "count": 74
     },
     {
-      "value": "BG",
-      "count": 73
+      "value": "IL",
+      "count": 74
     },
     {
       "value": "EC",
@@ -147,6 +147,10 @@
       "count": 67
     },
     {
+      "value": "VN",
+      "count": 67
+    },
+    {
       "value": "AE",
       "count": 63
     },
@@ -155,8 +159,8 @@
       "count": 58
     },
     {
-      "value": "VN",
-      "count": 58
+      "value": "SA",
+      "count": 57
     },
     {
       "value": "HN",
@@ -167,16 +171,12 @@
       "count": 55
     },
     {
-      "value": "SA",
-      "count": 54
-    },
-    {
       "value": "AU",
       "count": 48
     },
     {
       "value": "PY",
-      "count": 45
+      "count": 46
     },
     {
       "value": "PT",
@@ -228,7 +228,7 @@
     },
     {
       "value": "PR",
-      "count": 26
+      "count": 27
     },
     {
       "value": "CH",
@@ -315,6 +315,10 @@
       "count": 13
     },
     {
+      "value": "JP",
+      "count": 13
+    },
+    {
       "value": "MA",
       "count": 13
     },
@@ -343,10 +347,6 @@
       "count": 12
     },
     {
-      "value": "JP",
-      "count": 12
-    },
-    {
       "value": "LT",
       "count": 12
     },
@@ -371,6 +371,10 @@
       "count": 11
     },
     {
+      "value": "TW",
+      "count": 11
+    },
+    {
       "value": "UY",
       "count": 11
     },
@@ -379,7 +383,7 @@
       "count": 10
     },
     {
-      "value": "TW",
+      "value": "MK",
       "count": 10
     },
     {
@@ -396,10 +400,6 @@
     },
     {
       "value": "HT",
-      "count": 9
-    },
-    {
-      "value": "MK",
       "count": 9
     },
     {
@@ -479,6 +479,10 @@
       "count": 5
     },
     {
+      "value": "KP",
+      "count": 5
+    },
+    {
       "value": "MQ",
       "count": 5
     },
@@ -516,10 +520,6 @@
     },
     {
       "value": "KG",
-      "count": 4
-    },
-    {
-      "value": "KP",
       "count": 4
     },
     {
@@ -750,15 +750,15 @@
   "languages": [
     {
       "value": "en",
-      "count": 3503
+      "count": 3518
     },
     {
       "value": "es",
-      "count": 1949
+      "count": 1955
     },
     {
       "value": "de",
-      "count": 384
+      "count": 386
     },
     {
       "value": "it",
@@ -766,11 +766,11 @@
     },
     {
       "value": "ru",
-      "count": 331
+      "count": 334
     },
     {
       "value": "pt",
-      "count": 298
+      "count": 299
     },
     {
       "value": "fr",
@@ -782,26 +782,26 @@
     },
     {
       "value": "ar",
-      "count": 223
+      "count": 226
     },
     {
       "value": "ro",
-      "count": 199
+      "count": 201
     },
     {
       "value": "tr",
-      "count": 176
+      "count": 177
     },
     {
       "value": "nl",
       "count": 141
     },
     {
-      "value": "hu",
-      "count": 118
+      "value": "zh",
+      "count": 120
     },
     {
-      "value": "zh",
+      "value": "hu",
       "count": 118
     },
     {
@@ -818,19 +818,19 @@
     },
     {
       "value": "cs",
-      "count": 91
+      "count": 92
     },
     {
       "value": "el",
       "count": 89
     },
     {
-      "value": "he",
+      "value": "bg",
       "count": 74
     },
     {
-      "value": "bg",
-      "count": 73
+      "value": "he",
+      "count": 74
     },
     {
       "value": "uk",
@@ -841,12 +841,12 @@
       "count": 67
     },
     {
-      "value": "ur",
-      "count": 63
+      "value": "vi",
+      "count": 66
     },
     {
-      "value": "vi",
-      "count": 57
+      "value": "ur",
+      "count": 63
     },
     {
       "value": "th",
@@ -861,11 +861,11 @@
       "count": 32
     },
     {
-      "value": "hr",
-      "count": 12
+      "value": "ja",
+      "count": 13
     },
     {
-      "value": "ja",
+      "value": "hr",
       "count": 12
     },
     {
@@ -932,35 +932,35 @@
   "topics": [
     {
       "value": "general",
-      "count": 2225
+      "count": 2239
     },
     {
       "value": "undefined",
-      "count": 1476
+      "count": 1488
     },
     {
       "value": "news",
-      "count": 974
+      "count": 980
     },
     {
       "value": "entertainment",
-      "count": 821
+      "count": 823
     },
     {
       "value": "religious",
-      "count": 737
+      "count": 739
     },
     {
       "value": "music",
-      "count": 691
+      "count": 695
     },
     {
       "value": "generalista",
-      "count": 656
+      "count": 658
     },
     {
       "value": "movies",
-      "count": 623
+      "count": 625
     },
     {
       "value": "series",
@@ -968,15 +968,15 @@
     },
     {
       "value": "kids",
-      "count": 394
+      "count": 395
     },
     {
       "value": "sports",
-      "count": 393
+      "count": 394
     },
     {
       "value": "documentary",
-      "count": 224
+      "count": 226
     },
     {
       "value": "entretenimiento",
@@ -992,11 +992,11 @@
     },
     {
       "value": "education",
-      "count": 161
+      "count": 163
     },
     {
       "value": "culture",
-      "count": 153
+      "count": 154
     },
     {
       "value": "musica",
@@ -1011,16 +1011,16 @@
       "count": 114
     },
     {
+      "value": "movistar",
+      "count": 107
+    },
+    {
       "value": "arlg",
       "count": 103
     },
     {
-      "value": "movistar",
-      "count": 101
-    },
-    {
       "value": "lista14",
-      "count": 97
+      "count": 103
     },
     {
       "value": "atlg",
@@ -1044,7 +1044,7 @@
     },
     {
       "value": "business",
-      "count": 63
+      "count": 64
     },
     {
       "value": "tclplus",
@@ -1631,6 +1631,10 @@
       "count": 2
     },
     {
+      "value": "north macedonia",
+      "count": 2
+    },
+    {
       "value": "playlist",
       "count": 2
     },
@@ -1843,10 +1847,6 @@
       "count": 1
     },
     {
-      "value": "north macedonia",
-      "count": 1
-    },
-    {
       "value": "parana",
       "count": 1
     },
@@ -1958,7 +1958,7 @@
     },
     {
       "value": "ABC",
-      "count": 47
+      "count": 48
     },
     {
       "value": "Cartoon Network",
@@ -1970,7 +1970,7 @@
     },
     {
       "value": "Nickelodeon",
-      "count": 30
+      "count": 31
     },
     {
       "value": "TVE",
@@ -1986,7 +1986,7 @@
     },
     {
       "value": "CBS Entertainment",
-      "count": 19
+      "count": 22
     },
     {
       "value": "Zee Media",
@@ -2041,6 +2041,10 @@
       "count": 11
     },
     {
+      "value": "3ABN",
+      "count": 10
+    },
+    {
       "value": "Aastha",
       "count": 10
     },
@@ -2055,10 +2059,6 @@
     {
       "value": "Z",
       "count": 10
-    },
-    {
-      "value": "3ABN",
-      "count": 9
     },
     {
       "value": "ABC Television",
@@ -2241,6 +2241,10 @@
       "count": 4
     },
     {
+      "value": "9X Media",
+      "count": 4
+    },
+    {
       "value": "Antena TV Group",
       "count": 4
     },
@@ -2397,10 +2401,6 @@
       "count": 3
     },
     {
-      "value": "9X Media",
-      "count": 2
-    },
-    {
       "value": "A+E Networks EMEA",
       "count": 2
     },
@@ -2501,6 +2501,10 @@
       "count": 2
     },
     {
+      "value": "NBC Owned Television Stations",
+      "count": 2
+    },
+    {
       "value": "Network 10",
       "count": 2
     },
@@ -2510,6 +2514,10 @@
     },
     {
       "value": "ON Sports",
+      "count": 2
+    },
+    {
+      "value": "Paramount+ with SHOWTIME",
       "count": 2
     },
     {
@@ -2669,6 +2677,10 @@
       "count": 1
     },
     {
+      "value": "FOX Local",
+      "count": 1
+    },
+    {
       "value": "FTV",
       "count": 1
     },
@@ -2814,10 +2826,6 @@
     },
     {
       "value": "Pakistan Television Corporation",
-      "count": 1
-    },
-    {
-      "value": "Paramount+ with SHOWTIME",
       "count": 1
     },
     {
@@ -3040,19 +3048,19 @@
   "qualities": [
     {
       "value": "1080p",
-      "count": 3440
+      "count": 3457
     },
     {
       "value": "720p",
-      "count": 2611
+      "count": 2624
     },
     {
       "value": "SD",
-      "count": 1339
+      "count": 1346
     },
     {
       "value": "576p",
-      "count": 665
+      "count": 668
     },
     {
       "value": "480p",
@@ -3060,11 +3068,11 @@
     },
     {
       "value": "360p",
-      "count": 138
+      "count": 139
     },
     {
       "value": "HD",
-      "count": 105
+      "count": 108
     },
     {
       "value": "240p",
@@ -3082,15 +3090,15 @@
   "formats": [
     {
       "value": "hls",
-      "count": 11652
+      "count": 11701
     },
     {
       "value": "audio",
-      "count": 335
+      "count": 340
     },
     {
       "value": "stream",
-      "count": 322
+      "count": 325
     }
   ]
 }

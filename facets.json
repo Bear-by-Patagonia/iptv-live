@@ -1,78 +1,78 @@
 {
-  "version": "20270101-2130",
-  "online": 12459,
+  "version": "20270102-0944",
+  "online": 12550,
   "countries": [
     {
       "value": "US",
-      "count": 2127
+      "count": 2136
     },
     {
       "value": "IN",
-      "count": 833
+      "count": 834
     },
     {
       "value": "DE",
-      "count": 353
+      "count": 354
     },
     {
       "value": "IT",
-      "count": 334
+      "count": 335
     },
     {
       "value": "RU",
-      "count": 327
+      "count": 328
     },
     {
       "value": "CL",
-      "count": 303
+      "count": 304
+    },
+    {
+      "value": "UK",
+      "count": 280
     },
     {
       "value": "ES",
       "count": 277
     },
     {
+      "value": "BR",
+      "count": 263
+    },
+    {
       "value": "SE",
       "count": 255
     },
     {
-      "value": "UK",
-      "count": 254
-    },
-    {
-      "value": "BR",
-      "count": 253
-    },
-    {
       "value": "DO",
-      "count": 229
+      "count": 230
     },
     {
       "value": "AR",
-      "count": 224
+      "count": 225
     },
     {
       "value": "FR",
-      "count": 219
+      "count": 221
     },
     {
       "value": "RO",
-      "count": 202
+      "count": 203
     },
     {
       "value": "TR",
-      "count": 177
+      "count": 181
     },
     {
       "value": "PE",
       "count": 166
     },
     {
-      "value": "NL",
+      "value": "MX",
       "count": 141
     },
     {
-      "value": "MX",
-      "count": 139
+      "value": "NL",
+      "count": 141
     },
     {
       "value": "CO",
@@ -83,12 +83,12 @@
       "count": 125
     },
     {
-      "value": "HU",
-      "count": 118
+      "value": "PL",
+      "count": 122
     },
     {
-      "value": "PL",
-      "count": 117
+      "value": "HU",
+      "count": 118
     },
     {
       "value": "IR",
@@ -96,7 +96,7 @@
     },
     {
       "value": "ID",
-      "count": 110
+      "count": 111
     },
     {
       "value": "CN",
@@ -112,6 +112,10 @@
     },
     {
       "value": "UA",
+      "count": 77
+    },
+    {
+      "value": "VN",
       "count": 75
     },
     {
@@ -123,7 +127,15 @@
       "count": 74
     },
     {
+      "value": "CR",
+      "count": 72
+    },
+    {
       "value": "EC",
+      "count": 72
+    },
+    {
+      "value": "PK",
       "count": 72
     },
     {
@@ -133,18 +145,6 @@
     {
       "value": "BO",
       "count": 71
-    },
-    {
-      "value": "CR",
-      "count": 71
-    },
-    {
-      "value": "PK",
-      "count": 70
-    },
-    {
-      "value": "VN",
-      "count": 69
     },
     {
       "value": "KR",
@@ -168,14 +168,14 @@
     },
     {
       "value": "HN",
-      "count": 55
-    },
-    {
-      "value": "AU",
-      "count": 48
+      "count": 56
     },
     {
       "value": "PY",
+      "count": 50
+    },
+    {
+      "value": "AU",
       "count": 48
     },
     {
@@ -211,19 +211,19 @@
       "count": 32
     },
     {
+      "value": "LB",
+      "count": 31
+    },
+    {
       "value": "NG",
       "count": 31
     },
     {
-      "value": "LB",
-      "count": 30
+      "value": "EG",
+      "count": 29
     },
     {
       "value": "EE",
-      "count": 27
-    },
-    {
-      "value": "EG",
       "count": 27
     },
     {
@@ -271,12 +271,12 @@
       "count": 18
     },
     {
-      "value": "ZA",
+      "value": "UG",
       "count": 18
     },
     {
-      "value": "UG",
-      "count": 17
+      "value": "ZA",
+      "count": 18
     },
     {
       "value": "AL",
@@ -295,6 +295,10 @@
       "count": 15
     },
     {
+      "value": "PH",
+      "count": 15
+    },
+    {
       "value": "TM",
       "count": 15
     },
@@ -307,8 +311,8 @@
       "count": 14
     },
     {
-      "value": "PH",
-      "count": 14
+      "value": "DZ",
+      "count": 13
     },
     {
       "value": "JP",
@@ -331,11 +335,11 @@
       "count": 13
     },
     {
-      "value": "CM",
+      "value": "BD",
       "count": 12
     },
     {
-      "value": "DZ",
+      "value": "CM",
       "count": 12
     },
     {
@@ -357,10 +361,6 @@
     {
       "value": "LU",
       "count": 12
-    },
-    {
-      "value": "BD",
-      "count": 11
     },
     {
       "value": "CY",
@@ -439,6 +439,10 @@
       "count": 7
     },
     {
+      "value": "DK",
+      "count": 7
+    },
+    {
       "value": "GN",
       "count": 7
     },
@@ -467,15 +471,19 @@
       "count": 6
     },
     {
-      "value": "DK",
-      "count": 6
-    },
-    {
       "value": "NZ",
       "count": 6
     },
     {
       "value": "AW",
+      "count": 5
+    },
+    {
+      "value": "CD",
+      "count": 5
+    },
+    {
+      "value": "HK",
       "count": 5
     },
     {
@@ -511,15 +519,7 @@
       "count": 4
     },
     {
-      "value": "CD",
-      "count": 4
-    },
-    {
       "value": "GP",
-      "count": 4
-    },
-    {
-      "value": "HK",
       "count": 4
     },
     {
@@ -750,31 +750,31 @@
   "languages": [
     {
       "value": "en",
-      "count": 3535
+      "count": 3572
     },
     {
       "value": "es",
-      "count": 1990
+      "count": 1999
     },
     {
       "value": "de",
-      "count": 388
+      "count": 389
     },
     {
       "value": "ru",
-      "count": 364
+      "count": 365
     },
     {
       "value": "it",
-      "count": 334
+      "count": 335
     },
     {
       "value": "pt",
-      "count": 300
+      "count": 310
     },
     {
       "value": "fr",
-      "count": 263
+      "count": 265
     },
     {
       "value": "sv",
@@ -782,15 +782,15 @@
     },
     {
       "value": "ar",
-      "count": 231
+      "count": 234
     },
     {
       "value": "ro",
-      "count": 201
+      "count": 202
     },
     {
       "value": "tr",
-      "count": 177
+      "count": 181
     },
     {
       "value": "nl",
@@ -798,6 +798,10 @@
     },
     {
       "value": "zh",
+      "count": 122
+    },
+    {
+      "value": "pl",
       "count": 121
     },
     {
@@ -805,16 +809,12 @@
       "count": 118
     },
     {
-      "value": "pl",
-      "count": 116
-    },
-    {
       "value": "fa",
       "count": 111
     },
     {
       "value": "id",
-      "count": 110
+      "count": 111
     },
     {
       "value": "cs",
@@ -834,11 +834,11 @@
     },
     {
       "value": "uk",
-      "count": 72
+      "count": 74
     },
     {
       "value": "vi",
-      "count": 68
+      "count": 74
     },
     {
       "value": "ko",
@@ -846,7 +846,7 @@
     },
     {
       "value": "ur",
-      "count": 63
+      "count": 65
     },
     {
       "value": "th",
@@ -869,12 +869,12 @@
       "count": 12
     },
     {
-      "value": "turkmen",
+      "value": "da",
       "count": 7
     },
     {
-      "value": "da",
-      "count": 6
+      "value": "turkmen",
+      "count": 7
     },
     {
       "value": "no",
@@ -932,27 +932,27 @@
   "topics": [
     {
       "value": "general",
-      "count": 2263
+      "count": 2283
     },
     {
       "value": "undefined",
-      "count": 1494
+      "count": 1507
     },
     {
       "value": "news",
-      "count": 979
+      "count": 988
     },
     {
       "value": "entertainment",
-      "count": 831
+      "count": 844
     },
     {
       "value": "religious",
-      "count": 744
+      "count": 745
     },
     {
       "value": "music",
-      "count": 697
+      "count": 700
     },
     {
       "value": "generalista",
@@ -960,15 +960,15 @@
     },
     {
       "value": "movies",
-      "count": 649
+      "count": 652
     },
     {
       "value": "series",
-      "count": 476
+      "count": 477
     },
     {
       "value": "sports",
-      "count": 399
+      "count": 415
     },
     {
       "value": "kids",
@@ -976,7 +976,7 @@
     },
     {
       "value": "documentary",
-      "count": 228
+      "count": 231
     },
     {
       "value": "entretenimiento",
@@ -992,15 +992,15 @@
     },
     {
       "value": "education",
-      "count": 165
+      "count": 168
     },
     {
       "value": "culture",
-      "count": 156
+      "count": 158
     },
     {
       "value": "lifestyle",
-      "count": 134
+      "count": 136
     },
     {
       "value": "musica",
@@ -1008,7 +1008,7 @@
     },
     {
       "value": "legislative",
-      "count": 114
+      "count": 115
     },
     {
       "value": "movistar",
@@ -1052,7 +1052,7 @@
     },
     {
       "value": "cooking",
-      "count": 58
+      "count": 61
     },
     {
       "value": "religioso",
@@ -2001,11 +2001,11 @@
       "count": 18
     },
     {
-      "value": "FILMBOX+",
-      "count": 17
+      "value": "Jawa Pos Multimedia",
+      "count": 18
     },
     {
-      "value": "Jawa Pos Multimedia",
+      "value": "FILMBOX+",
       "count": 17
     },
     {
@@ -2073,6 +2073,10 @@
       "count": 9
     },
     {
+      "value": "Food Network",
+      "count": 9
+    },
+    {
       "value": "JioStar",
       "count": 9
     },
@@ -2129,15 +2133,19 @@
       "count": 7
     },
     {
-      "value": "Food Network",
-      "count": 7
-    },
-    {
       "value": "ORF",
       "count": 7
     },
     {
+      "value": "Televisa Networks",
+      "count": 7
+    },
+    {
       "value": "13Go",
+      "count": 6
+    },
+    {
+      "value": "Disney Channels",
       "count": 6
     },
     {
@@ -2165,10 +2173,6 @@
       "count": 6
     },
     {
-      "value": "Televisa Networks",
-      "count": 6
-    },
-    {
       "value": "Times Network",
       "count": 6
     },
@@ -2189,15 +2193,15 @@
       "count": 5
     },
     {
+      "value": "Antena TV Group",
+      "count": 5
+    },
+    {
       "value": "Botflix",
       "count": 5
     },
     {
       "value": "CầnThơ TV",
-      "count": 5
-    },
-    {
-      "value": "Disney Channels",
       "count": 5
     },
     {
@@ -2242,10 +2246,6 @@
     },
     {
       "value": "9X Media",
-      "count": 4
-    },
-    {
-      "value": "Antena TV Group",
       "count": 4
     },
     {
@@ -2305,6 +2305,10 @@
       "count": 4
     },
     {
+      "value": "TVP",
+      "count": 4
+    },
+    {
       "value": "Telesur",
       "count": 4
     },
@@ -2338,10 +2342,6 @@
     },
     {
       "value": "Folx Network",
-      "count": 3
-    },
-    {
-      "value": "HBS",
       "count": 3
     },
     {
@@ -2386,10 +2386,6 @@
     },
     {
       "value": "Skydance EMEA",
-      "count": 3
-    },
-    {
-      "value": "TVP",
       "count": 3
     },
     {
@@ -2481,6 +2477,10 @@
       "count": 2
     },
     {
+      "value": "HBS",
+      "count": 2
+    },
+    {
       "value": "India TV",
       "count": 2
     },
@@ -2566,10 +2566,6 @@
     },
     {
       "value": "A&E",
-      "count": 1
-    },
-    {
-      "value": "A+E Networks",
       "count": 1
     },
     {
@@ -2722,6 +2718,10 @@
     },
     {
       "value": "ICRT",
+      "count": 1
+    },
+    {
+      "value": "ITV UK",
       "count": 1
     },
     {
@@ -2965,6 +2965,10 @@
       "count": 1
     },
     {
+      "value": "TV Globo",
+      "count": 1
+    },
+    {
       "value": "TV Resistencia S.A.I.F.",
       "count": 1
     },
@@ -3048,30 +3052,30 @@
   "qualities": [
     {
       "value": "1080p",
-      "count": 3478
+      "count": 3503
     },
     {
       "value": "720p",
-      "count": 2650
+      "count": 2677
     },
     {
       "value": "SD",
-      "count": 1352
+      "count": 1377
     },
     {
       "value": "576p",
-      "count": 675
+      "count": 684
     },
     {
       "value": "480p",
-      "count": 243
-    },
-    {
-      "value": "360p",
-      "count": 138
+      "count": 245
     },
     {
       "value": "HD",
+      "count": 139
+    },
+    {
+      "value": "360p",
       "count": 138
     },
     {
@@ -3090,7 +3094,7 @@
   "formats": [
     {
       "value": "hls",
-      "count": 11792
+      "count": 11882
     },
     {
       "value": "audio",
@@ -3098,7 +3102,7 @@
     },
     {
       "value": "stream",
-      "count": 327
+      "count": 328
     }
   ]
 }
